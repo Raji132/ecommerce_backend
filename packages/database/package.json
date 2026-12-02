@@ -1,0 +1,26 @@
+{
+  "name": "@ecommerce/database",
+  "version": "1.0.0",
+  "description": "Shared Multi-Tenant Database Resource (Master + Tenant Prisma)",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./master-client": "./src/generated/master-client/index.js",
+    "./tenant-client": "./src/generated/tenant-client/index.js"
+  },
+  "scripts": {
+    "init": "node scripts/init-db.js",
+    "generate:master": "npx prisma generate --schema=prisma/master.prisma",
+    "generate:tenant": "npx prisma generate --schema=prisma/tenant.prisma",
+    "generate": "npm run generate:master && npm run generate:tenant"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.1.0",
+    "@prisma/client": "^7.2.0",
+    "dotenv": "^17.4.1",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "prisma": "^7.2.0"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "ecommerce_backend",
+  "version": "1.0.0",
+  "description": "Monorepo root for Multi-Tenant E-Commerce Backend",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:backend": "npm run dev -w apps/main-backend",
+    "start:backend": "npm run start -w apps/main-backend",
+    "install:all": "npm install",
+    "db:init": "npm run init -w packages/database",
+    "db:generate": "npm run generate -w packages/database",
+    "db:generate:master": "npm run generate:master -w packages/database",
+    "db:generate:tenant": "npm run generate:tenant -w packages/database"
+  },
+  "devDependencies": {
+    "dotenv": "^17.4.1",
+    "nodemon": "^3.1.11",
+    "prisma": "^7.2.0"
+  }
+}

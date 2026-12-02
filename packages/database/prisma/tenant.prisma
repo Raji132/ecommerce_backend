@@ -1,0 +1,336 @@
+// Tenant Database Prisma Schema (15 Sakthi tables + otp_store)
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/tenant-client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id              BigInt     @id @default(autoincrement())
+  firstName       String     @map("first_name") @db.VarChar(100)
+  lastName        String?    @map("last_name") @db.VarChar(100)
+  email           String     @unique(map: "uq_users_email") @db.VarChar(255)
+  phone           String?    @unique(map: "uq_users_phone") @db.VarChar(15)
+  passwordHash    String     @map("password_hash") @db.VarChar(255)
+  gender          String?    @db.VarChar(10)
+  dateOfBirth     DateTime?  @map("date_of_birth") @db.Date
+  profileImageUrl String?    @map("profile_image_url") @db.VarChar(500)
+  role            String     @default("CUSTOMER") @db.VarChar(20)
+  status          String     @default("ACTIVE") @db.VarChar(20)
+  isEmailVerified Boolean    @default(false) @map("is_email_verified")
+  isPhoneVerified Boolean    @default(false) @map("is_phone_verified")
+  lastLoginAt     DateTime?  @map("last_login_at") @db.Timestamptz
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+
+  addresses Address[]
+  cart      Cart?
+  wishlists Wishlist[]
+  orders    Order[]
+  reviews   Review[]
+
+  @@map("users")
+}
+
+model Address {
+  id           BigInt   @id @default(autoincrement())
+  userId       BigInt   @map("user_id")
+  addressType  String   @default("HOME") @map("address_type") @db.VarChar(10)
+  fullName     String   @map("full_name") @db.VarChar(150)
+  phone        String   @db.VarChar(15)
+  addressLine1 String   @map("address_line1") @db.VarChar(200)
+  addressLine2 String?  @map("address_line2") @db.VarChar(200)
+  landmark     String?  @db.VarChar(150)
+  city         String   @db.VarChar(100)
+  state        String   @db.VarChar(100)
+  postalCode   String   @map("postal_code") @db.VarChar(6)
+  country      String   @default("India") @db.VarChar(50)
+  isDefault    Boolean  @default(false) @map("is_default")
+  status       String   @default("ACTIVE") @db.VarChar(10)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders Order[]
+
+  @@index([userId], map: "idx_addresses_user_id")
+  @@map("addresses")
+}
+
+model Category {
+  id          BigInt     @id @default(autoincrement())
+  parentId    BigInt?    @map("parent_id")
+  name        String     @db.VarChar(100)
+  slug        String     @unique(map: "uq_categories_slug") @db.VarChar(120)
+  description String?
+  imageUrl    String?    @map("image_url") @db.VarChar(500)
+  sortOrder   Int        @default(0) @map("sort_order")
+  status      String     @default("ACTIVE") @db.VarChar(10)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@index([parentId], map: "idx_categories_parent_id")
+  @@map("categories")
+}
+
+model Brand {
+  id          BigInt    @id @default(autoincrement())
+  name        String    @unique(map: "uq_brands_name") @db.VarChar(100)
+  slug        String    @unique(map: "uq_brands_slug") @db.VarChar(120)
+  description String?
+  logoUrl     String?   @map("logo_url") @db.VarChar(500)
+  status      String    @default("ACTIVE") @db.VarChar(10)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  products Product[]
+
+  @@map("brands")
+}
+
+model Coupon {
+  id                BigInt   @id @default(autoincrement())
+  code              String   @unique(map: "uq_coupons_code") @db.VarChar(30)
+  description       String?  @db.VarChar(255)
+  discountType      String   @map("discount_type") @db.VarChar(12)
+  discountValue     Decimal  @map("discount_value") @db.Decimal(10, 2)
+  maxDiscountAmount Decimal? @map("max_discount_amount") @db.Decimal(10, 2)
+  minOrderAmount    Decimal  @default(0) @map("min_order_amount") @db.Decimal(10, 2)
+  usageLimit        Int?     @map("usage_limit")
+  usedCount         Int      @default(0) @map("used_count")
+  startsAt          DateTime @default(now()) @map("starts_at") @db.Timestamptz
+  expiresAt         DateTime @map("expires_at") @db.Timestamptz
+  status            String   @default("ACTIVE") @db.VarChar(10)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  carts  Cart[]
+  orders Order[]
+
+  @@index([status, expiresAt], map: "idx_coupons_status_expires_at")
+  @@map("coupons")
+}
+
+model Product {
+  id          BigInt   @id @default(autoincrement())
+  categoryId  BigInt   @map("category_id")
+  brandId     BigInt?  @map("brand_id")
+  name        String   @db.VarChar(200)
+  slug        String   @unique(map: "uq_products_slug") @db.VarChar(220)
+  description String?
+  imageUrl    String?  @map("image_url") @db.VarChar(500)
+  hsnCode     String?  @map("hsn_code") @db.VarChar(8)
+  gstPercent  Decimal  @default(18.00) @map("gst_percent") @db.Decimal(5, 2)
+  status      String   @default("ACTIVE") @db.VarChar(10)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  category  Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  brand     Brand?           @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  variants  ProductVariant[]
+  wishlists Wishlist[]
+  reviews   Review[]
+
+  @@index([categoryId, status], map: "idx_products_category_id_status")
+  @@index([brandId], map: "idx_products_brand_id")
+  @@map("products")
+}
+
+model ProductVariant {
+  id           BigInt   @id @default(autoincrement())
+  productId    BigInt   @map("product_id")
+  sku          String   @unique(map: "uq_product_variants_sku") @db.VarChar(50)
+  variantName  String   @map("variant_name") @db.VarChar(150)
+  unit         String   @default("PIECE") @db.VarChar(10)
+  unitQuantity Decimal  @default(1) @map("unit_quantity") @db.Decimal(10, 3)
+  mrp          Decimal  @db.Decimal(10, 2)
+  sellingPrice Decimal  @map("selling_price") @db.Decimal(10, 2)
+  status       String   @default("ACTIVE") @db.VarChar(10)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  inventory  Inventory?
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@unique([productId, variantName], map: "uq_product_variants_name")
+  @@map("product_variants")
+}
+
+model Inventory {
+  id                BigInt    @id @default(autoincrement())
+  variantId         BigInt    @unique(map: "uq_inventory_variant") @map("variant_id")
+  quantityOnHand    Int       @default(0) @map("quantity_on_hand")
+  reservedQuantity  Int       @default(0) @map("reserved_quantity")
+  lowStockThreshold Int       @default(10) @map("low_stock_threshold")
+  lastRestockedAt   DateTime? @map("last_restocked_at") @db.Timestamptz
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@map("inventory")
+}
+
+model Cart {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt   @unique(map: "uq_carts_user") @map("user_id")
+  couponId  BigInt?  @map("coupon_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  coupon Coupon?    @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  items  CartItem[]
+
+  @@index([couponId], map: "idx_carts_coupon_id")
+  @@map("carts")
+}
+
+model CartItem {
+  id        BigInt   @id @default(autoincrement())
+  cartId    BigInt   @map("cart_id")
+  variantId BigInt   @map("variant_id")
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  cart    Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, variantId], map: "uq_cart_items_cart_variant")
+  @@index([variantId], map: "idx_cart_items_variant_id")
+  @@map("cart_items")
+}
+
+model Wishlist {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt   @map("user_id")
+  productId BigInt   @map("product_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId], map: "uq_wishlists_user_product")
+  @@index([productId], map: "idx_wishlists_product_id")
+  @@map("wishlists")
+}
+
+model Order {
+  id                BigInt    @id @default(autoincrement())
+  orderNumber       String    @unique(map: "uq_orders_order_number") @map("order_number") @db.VarChar(30)
+  userId            BigInt    @map("user_id")
+  shippingAddressId BigInt    @map("shipping_address_id")
+  couponId          BigInt?   @map("coupon_id")
+  status            String    @default("PENDING") @db.VarChar(20)
+  subtotalAmount    Decimal   @map("subtotal_amount") @db.Decimal(12, 2)
+  discountAmount    Decimal   @default(0) @map("discount_amount") @db.Decimal(12, 2)
+  shippingFee       Decimal   @default(0) @map("shipping_fee") @db.Decimal(12, 2)
+  taxAmount         Decimal   @default(0) @map("tax_amount") @db.Decimal(12, 2)
+  totalAmount       Decimal   @map("total_amount") @db.Decimal(12, 2)
+  currency          String    @default("INR") @db.Char(3)
+  deliveredAt       DateTime? @map("delivered_at") @db.Timestamptz
+  cancelledAt       DateTime? @map("cancelled_at") @db.Timestamptz
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  user            User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  shippingAddress Address     @relation(fields: [shippingAddressId], references: [id], onDelete: Restrict)
+  coupon          Coupon?     @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  items           OrderItem[]
+  payments        Payment[]
+
+  @@index([userId, createdAt(sort: Desc)], map: "idx_orders_user_id_created_at")
+  @@index([status, createdAt(sort: Desc)], map: "idx_orders_status_created_at")
+  @@index([shippingAddressId], map: "idx_orders_shipping_address_id")
+  @@index([couponId], map: "idx_orders_coupon_id")
+  @@map("orders")
+}
+
+model OrderItem {
+  id          BigInt   @id @default(autoincrement())
+  orderId     BigInt   @map("order_id")
+  variantId   BigInt   @map("variant_id")
+  productName String   @map("product_name") @db.VarChar(200)
+  variantName String   @map("variant_name") @db.VarChar(150)
+  sku         String   @db.VarChar(50)
+  quantity    Int
+  unitPrice   Decimal  @map("unit_price") @db.Decimal(10, 2)
+  gstPercent  Decimal  @default(0) @map("gst_percent") @db.Decimal(5, 2)
+  taxAmount   Decimal  @default(0) @map("tax_amount") @db.Decimal(12, 2)
+  lineTotal   Decimal  @map("line_total") @db.Decimal(12, 2)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  order   Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, variantId], map: "uq_order_items_order_variant")
+  @@index([variantId], map: "idx_order_items_variant_id")
+  @@map("order_items")
+}
+
+model Payment {
+  id            BigInt    @id @default(autoincrement())
+  orderId       BigInt    @map("order_id")
+  paymentMethod String    @map("payment_method") @db.VarChar(20)
+  status        String    @default("PENDING") @db.VarChar(10)
+  amount        Decimal   @db.Decimal(12, 2)
+  gatewayName   String?   @map("gateway_name") @db.VarChar(50)
+  transactionId String?   @unique(map: "uq_payments_transaction_id") @map("transaction_id") @db.VarChar(100)
+  failureReason String?   @map("failure_reason") @db.VarChar(255)
+  paidAt        DateTime? @map("paid_at") @db.Timestamptz
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([orderId], map: "idx_payments_order_id")
+  @@index([status], map: "idx_payments_status")
+  @@map("payments")
+}
+
+model Review {
+  id                 BigInt   @id @default(autoincrement())
+  productId          BigInt   @map("product_id")
+  userId             BigInt   @map("user_id")
+  rating             Int      @db.SmallInt
+  title              String?  @db.VarChar(150)
+  comment            String?
+  isVerifiedPurchase Boolean  @default(false) @map("is_verified_purchase")
+  status             String   @default("APPROVED") @db.VarChar(10)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, userId], map: "uq_reviews_product_user")
+  @@index([userId], map: "idx_reviews_user_id")
+  @@map("reviews")
+}
+
+model OtpStore {
+  id        BigInt   @id @default(autoincrement())
+  email     String   @db.VarChar(255)
+  otp       String   @db.VarChar(10)
+  purpose   String   @default("RESET_PASSWORD") @db.VarChar(30)
+  isUsed    Boolean  @default(false) @map("is_used")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([email, purpose, createdAt(sort: Desc)], map: "idx_otp_store_email_purpose")
+  @@map("otp_store")
+}

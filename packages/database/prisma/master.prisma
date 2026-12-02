@@ -1,0 +1,34 @@
+// Master Database Prisma Schema (ecommerce_master -> tenants)
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/master-client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Tenant {
+  id            BigInt   @id @default(autoincrement())
+  shopCode      String   @unique(map: "uq_tenants_shop_code") @map("shop_code") @db.VarChar(50)
+  shopName      String   @map("shop_name") @db.VarChar(150)
+  ownerName     String   @map("owner_name") @db.VarChar(150)
+  ownerEmail    String   @map("owner_email") @db.VarChar(255)
+  ownerPhone    String?  @map("owner_phone") @db.VarChar(15)
+  gstin         String?  @db.VarChar(15)
+  subdomain     String   @unique(map: "uq_tenants_subdomain") @db.VarChar(100)
+  customDomain  String?  @unique(map: "uq_tenants_custom_domain") @map("custom_domain") @db.VarChar(255)
+  dbHost        String   @map("db_host") @db.VarChar(255)
+  dbPort        Int      @default(5432) @map("db_port")
+  dbName        String   @map("db_name") @db.VarChar(100)
+  dbUser        String   @map("db_user") @db.VarChar(100)
+  dbSecretRef   String   @map("db_secret_ref") @db.VarChar(255)
+  schemaVersion String   @default("1.0.0") @map("schema_version") @db.VarChar(20)
+  status        String   @default("PENDING") @db.VarChar(20)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([dbHost, dbPort, dbName], map: "uq_tenants_database")
+  @@map("tenants")
+}
