@@ -128,7 +128,7 @@ const forgotPasswordService = async (db, _tenant, payload) => {
       data: { isUsed: true },
     });
 
-    await db.otpStore.create({
+    const createdOtp = await db.otpStore.create({
       data: {
         email,
         otp,
@@ -137,14 +137,16 @@ const forgotPasswordService = async (db, _tenant, payload) => {
       },
     });
 
-    const mailResult = await sendOTPEmail(email, otp);
+    try {
+      await sendOTPEmail(email, otp);
+    } catch (mailError) {
+      await db.otpStore.delete({ where: { id: createdOtp.id } }).catch(() => {});
+      throw mailError;
+    }
 
     return {
       email,
       expiresAt,
-      ...(process.env.NODE_ENV !== "production" && mailResult.devOtp
-        ? { devOtp: mailResult.devOtp }
-        : {}),
     };
   } catch (error) {
     throw catchAsyncPrismaError(error);
@@ -222,6 +224,14 @@ const resetPasswordService = async (db, tenant, payload) => {
       throw new AppError("Account not found.", 404);
     }
 
+    const isSameAsOld = await bcrypt.compare(payload.password, user.passwordHash);
+    if (isSameAsOld) {
+      throw new AppError(
+        "New password cannot be the same as your old password.",
+        400
+      );
+    }
+
     const passwordHash = await bcrypt.hash(payload.password, 10);
 
     await db.user.update({
@@ -264,6 +274,14 @@ const changePasswordService = async (db, userId, payload) => {
     const valid = await bcrypt.compare(payload.currentPassword, user.passwordHash);
     if (!valid) {
       throw new AppError("Current password is incorrect.", 400);
+    }
+
+    const isSameAsOld = await bcrypt.compare(payload.newPassword, user.passwordHash);
+    if (isSameAsOld) {
+      throw new AppError(
+        "New password cannot be the same as your old password.",
+        400
+      );
     }
 
     const passwordHash = await bcrypt.hash(payload.newPassword, 10);

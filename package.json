@@ -8,7 +8,9 @@
     "packages/*"
   ],
   "scripts": {
+    "dev": "npm run dev -w apps/main-backend",
     "dev:backend": "npm run dev -w apps/main-backend",
+    "start": "npm run start -w apps/main-backend",
     "start:backend": "npm run start -w apps/main-backend",
     "install:all": "npm install",
     "db:init": "npm run init -w packages/database",
