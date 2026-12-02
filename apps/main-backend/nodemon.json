@@ -1,0 +1,4 @@
+{
+  "watch": ["index.js", "app.js", "src", "../../.env"],
+  "ext": "js,json,env"
+}

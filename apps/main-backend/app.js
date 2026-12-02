@@ -5,6 +5,7 @@ const routes = require("./src/routes");
 const hocError = require("./src/utils/hocError");
 const logger = require("./src/utils/logger");
 const AppError = require("./src/utils/AppError");
+const { passport } = require("./src/utils/passport");
 
 const app = express();
 
@@ -17,6 +18,7 @@ app.set("json replacer", (_key, value) =>
 app.use(helmet());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(passport.initialize());
 
 // CORS configuration
 const allowedOrigins = [

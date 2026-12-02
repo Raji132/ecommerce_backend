@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const AppError = require("../utils/AppError");
@@ -297,7 +298,68 @@ const changePasswordService = async (db, userId, payload) => {
   }
 };
 
+const googleOAuthLoginService = async (db, tenant, profile) => {
+  try {
+    const rawEmail = profile?.emails?.[0]?.value;
+    if (!rawEmail) {
+      throw new AppError("Google account did not provide an email address.", 400);
+    }
+
+    const email = String(rawEmail).trim().toLowerCase();
+    const existingUser = await db.user.findUnique({ where: { email } });
+
+    if (existingUser) {
+      if (existingUser.status !== "ACTIVE") {
+        throw new AppError("Your account has been deactivated or blocked.", 403);
+      }
+
+      const updatedUser = await db.user.update({
+        where: { id: existingUser.id },
+        data: {
+          isEmailVerified: true,
+          lastLoginAt: new Date(),
+          ...(profile?.photos?.[0]?.value && !existingUser.profileImageUrl
+            ? { profileImageUrl: profile.photos[0].value }
+            : {}),
+        },
+      });
+
+      const token = signAccessToken(updatedUser, tenant.shopCode);
+      return { token, user: formatUserResponse(updatedUser) };
+    }
+
+    const { firstName, lastName } = splitFullName(
+      profile.displayName || email.split("@")[0],
+      profile.name?.givenName,
+      profile.name?.familyName
+    );
+
+    const randomSecret = crypto.randomBytes(32).toString("hex");
+    const passwordHash = await bcrypt.hash(randomSecret, 10);
+
+    const user = await db.user.create({
+      data: {
+        firstName,
+        lastName,
+        email,
+        passwordHash,
+        profileImageUrl: profile.photos?.[0]?.value || null,
+        role: "CUSTOMER",
+        status: "ACTIVE",
+        isEmailVerified: true,
+        lastLoginAt: new Date(),
+      },
+    });
+
+    const token = signAccessToken(user, tenant.shopCode);
+    return { token, user: formatUserResponse(user) };
+  } catch (error) {
+    throw catchAsyncPrismaError(error);
+  }
+};
+
 module.exports = {
+  signAccessToken,
   registerService,
   loginService,
   forgotPasswordService,
@@ -305,4 +367,5 @@ module.exports = {
   resetPasswordService,
   getMeService,
   changePasswordService,
+  googleOAuthLoginService,
 };

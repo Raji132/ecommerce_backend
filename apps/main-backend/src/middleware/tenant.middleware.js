@@ -10,6 +10,11 @@ function extractTenantIdentifier(req) {
     return headerCode.trim().toLowerCase();
   }
 
+  const queryTenant = req.query?.tenant || req.query?.state;
+  if (typeof queryTenant === "string" && queryTenant.trim()) {
+    return queryTenant.trim().toLowerCase();
+  }
+
   const host = (req.hostname || "").toLowerCase();
   if (host && host !== "localhost" && host !== "127.0.0.1") {
     const parts = host.split(".");
